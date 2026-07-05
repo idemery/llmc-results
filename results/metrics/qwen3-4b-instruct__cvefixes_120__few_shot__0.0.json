@@ -1,0 +1,245 @@
+{
+  "model": "qwen3:4b-instruct",
+  "dataset": "cvefixes_120",
+  "prompt_strategy": "few_shot",
+  "temperature": 0.0,
+  "metrics": {
+    "tp": 5,
+    "fp": 0,
+    "tn": 60,
+    "fn": 55,
+    "precision": 1.0,
+    "recall": 0.0833,
+    "f1": 0.1538,
+    "f2": 0.102,
+    "fpr": 0.0,
+    "accuracy": 0.5417,
+    "n_samples": 120,
+    "n_vuln": 60,
+    "f2_ci": [
+      0.0218,
+      0.1938
+    ],
+    "f1_ci": [
+      0.0345,
+      0.2778
+    ]
+  },
+  "cost": {
+    "total_usd": 0.0,
+    "per_1k_samples": 0.0
+  },
+  "latency": {
+    "mean_s": 0.649,
+    "median_s": 0.607
+  },
+  "tokens": {
+    "total_input": 147747,
+    "total_output": 6219,
+    "avg_input": 1231.2,
+    "avg_output": 51.8
+  },
+  "parse_failures": 0,
+  "parse_failure_rate": 0.0,
+  "by_language": {
+    "python": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 7,
+      "fn": 8,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f2": 0.0,
+      "fpr": 0.0,
+      "accuracy": 0.4667,
+      "n_samples": 15,
+      "n_vuln": 8,
+      "f2_ci": [
+        0.0,
+        0.0
+      ],
+      "f1_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "c": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 14,
+      "fn": 13,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f2": 0.0,
+      "fpr": 0.0,
+      "accuracy": 0.5185,
+      "n_samples": 27,
+      "n_vuln": 13,
+      "f2_ci": [
+        0.0,
+        0.0
+      ],
+      "f1_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "php": {
+      "tp": 4,
+      "fp": 0,
+      "tn": 3,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6667,
+      "f2": 0.5556,
+      "fpr": 0.0,
+      "accuracy": 0.6364,
+      "n_samples": 11,
+      "n_vuln": 8,
+      "f2_ci": [
+        0.1515,
+        0.8345
+      ],
+      "f1_ci": [
+        0.2222,
+        0.8898
+      ]
+    },
+    "ruby": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 6,
+      "fn": 2,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f2": 0.0,
+      "fpr": 0.0,
+      "accuracy": 0.75,
+      "n_samples": 8,
+      "n_vuln": 2,
+      "f2_ci": [
+        0.0,
+        0.0
+      ],
+      "f1_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "cpp": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 4,
+      "fn": 6,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f2": 0.0,
+      "fpr": 0.0,
+      "accuracy": 0.4,
+      "n_samples": 10,
+      "n_vuln": 6,
+      "f2_ci": [
+        0.0,
+        0.0
+      ],
+      "f1_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "javascript": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 9,
+      "fn": 5,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f2": 0.0,
+      "fpr": 0.0,
+      "accuracy": 0.6429,
+      "n_samples": 14,
+      "n_vuln": 5,
+      "f2_ci": [
+        0.0,
+        0.0
+      ],
+      "f1_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "unknown": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 5,
+      "fn": 10,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f2": 0.0,
+      "fpr": 0.0,
+      "accuracy": 0.3333,
+      "n_samples": 15,
+      "n_vuln": 10,
+      "f2_ci": [
+        0.0,
+        0.0
+      ],
+      "f1_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "java": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 6,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.3333,
+      "f1": 0.5,
+      "f2": 0.3846,
+      "fpr": 0.0,
+      "accuracy": 0.7778,
+      "n_samples": 9,
+      "n_vuln": 3,
+      "f2_ci": [
+        0.3846,
+        0.3846
+      ],
+      "f1_ci": [
+        0.5,
+        0.5
+      ]
+    },
+    "go": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 3,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f2": 0.0,
+      "fpr": 0.0,
+      "accuracy": 0.4286,
+      "n_samples": 7,
+      "n_vuln": 4,
+      "f2_ci": [
+        0.0,
+        0.0
+      ],
+      "f1_ci": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "by_cwe": {}
+}

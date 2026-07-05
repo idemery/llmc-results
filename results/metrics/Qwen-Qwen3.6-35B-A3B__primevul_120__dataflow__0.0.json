@@ -1,0 +1,246 @@
+{
+  "model": "Qwen/Qwen3.6-35B-A3B",
+  "dataset": "primevul_120",
+  "prompt_strategy": "dataflow",
+  "temperature": 0.0,
+  "metrics": {
+    "tp": 33,
+    "fp": 23,
+    "tn": 37,
+    "fn": 27,
+    "precision": 0.5893,
+    "recall": 0.55,
+    "f1": 0.569,
+    "f2": 0.5574,
+    "fpr": 0.3833,
+    "accuracy": 0.5833,
+    "n_samples": 120,
+    "n_vuln": 60,
+    "f2_ci": [
+      0.437,
+      0.6618
+    ],
+    "f1_ci": [
+      0.451,
+      0.6721
+    ]
+  },
+  "cost": {
+    "total_usd": 0.0,
+    "per_1k_samples": 0.0
+  },
+  "latency": {
+    "mean_s": 123.651,
+    "median_s": 118.044
+  },
+  "tokens": {
+    "total_input": 198119,
+    "total_output": 563018,
+    "avg_input": 1651.0,
+    "avg_output": 4691.8
+  },
+  "parse_failures": 0,
+  "parse_failure_rate": 0.0,
+  "by_language": {
+    "cpp": {
+      "tp": 7,
+      "fp": 4,
+      "tn": 6,
+      "fn": 6,
+      "precision": 0.6364,
+      "recall": 0.5385,
+      "f1": 0.5833,
+      "f2": 0.5556,
+      "fpr": 0.4,
+      "accuracy": 0.5652,
+      "n_samples": 23,
+      "n_vuln": 13,
+      "f2_ci": [
+        0.2897,
+        0.7694
+      ],
+      "f1_ci": [
+        0.3329,
+        0.7693
+      ]
+    },
+    "c": {
+      "tp": 19,
+      "fp": 15,
+      "tn": 24,
+      "fn": 18,
+      "precision": 0.5588,
+      "recall": 0.5135,
+      "f1": 0.5352,
+      "f2": 0.522,
+      "fpr": 0.3846,
+      "accuracy": 0.5658,
+      "n_samples": 76,
+      "n_vuln": 37,
+      "f2_ci": [
+        0.3787,
+        0.6507
+      ],
+      "f1_ci": [
+        0.3995,
+        0.6516
+      ]
+    },
+    "unknown": {
+      "tp": 7,
+      "fp": 4,
+      "tn": 7,
+      "fn": 3,
+      "precision": 0.6364,
+      "recall": 0.7,
+      "f1": 0.6667,
+      "f2": 0.6863,
+      "fpr": 0.3636,
+      "accuracy": 0.6667,
+      "n_samples": 21,
+      "n_vuln": 10,
+      "f2_ci": [
+        0.4162,
+        0.8889
+      ],
+      "f1_ci": [
+        0.4,
+        0.88
+      ]
+    }
+  },
+  "by_cwe": {
+    "CWE-125": {
+      "tp": 4,
+      "fp": 3,
+      "tn": 7,
+      "fn": 1,
+      "precision": 0.5714,
+      "recall": 0.8,
+      "f1": 0.6667,
+      "f2": 0.7407,
+      "fpr": 0.3,
+      "accuracy": 0.7333,
+      "n_samples": 15,
+      "n_vuln": 5,
+      "f2_ci": [
+        0.3125,
+        0.9526
+      ],
+      "f1_ci": [
+        0.2857,
+        0.9231
+      ]
+    },
+    "CWE-703": {
+      "tp": 3,
+      "fp": 4,
+      "tn": 0,
+      "fn": 4,
+      "precision": 0.4286,
+      "recall": 0.4286,
+      "f1": 0.4286,
+      "f2": 0.4286,
+      "fpr": 1.0,
+      "accuracy": 0.2727,
+      "n_samples": 11,
+      "n_vuln": 7,
+      "f2_ci": [
+        0.116,
+        0.7367
+      ],
+      "f1_ci": [
+        0.1625,
+        0.7059
+      ]
+    },
+    "CWE-476": {
+      "tp": 4,
+      "fp": 2,
+      "tn": 0,
+      "fn": 4,
+      "precision": 0.6667,
+      "recall": 0.5,
+      "f1": 0.5714,
+      "f2": 0.5263,
+      "fpr": 1.0,
+      "accuracy": 0.4,
+      "n_samples": 10,
+      "n_vuln": 8,
+      "f2_ci": [
+        0.1316,
+        0.8537
+      ],
+      "f1_ci": [
+        0.1818,
+        0.8235
+      ]
+    },
+    "CWE-787": {
+      "tp": 4,
+      "fp": 4,
+      "tn": 7,
+      "fn": 6,
+      "precision": 0.5,
+      "recall": 0.4,
+      "f1": 0.4444,
+      "f2": 0.4167,
+      "fpr": 0.3636,
+      "accuracy": 0.5238,
+      "n_samples": 21,
+      "n_vuln": 10,
+      "f2_ci": [
+        0.0956,
+        0.7147
+      ],
+      "f1_ci": [
+        0.1083,
+        0.7143
+      ]
+    },
+    "CWE-20": {
+      "tp": 1,
+      "fp": 1,
+      "tn": 3,
+      "fn": 2,
+      "precision": 0.5,
+      "recall": 0.3333,
+      "f1": 0.4,
+      "f2": 0.3571,
+      "fpr": 0.25,
+      "accuracy": 0.5714,
+      "n_samples": 7,
+      "n_vuln": 3,
+      "f2_ci": [
+        0.3571,
+        0.3571
+      ],
+      "f1_ci": [
+        0.4,
+        0.4
+      ]
+    },
+    "CWE-416": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 3,
+      "fn": 2,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "f2": 0.0,
+      "fpr": 0.0,
+      "accuracy": 0.6,
+      "n_samples": 5,
+      "n_vuln": 2,
+      "f2_ci": [
+        0.0,
+        0.0
+      ],
+      "f1_ci": [
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

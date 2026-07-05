@@ -1,0 +1,715 @@
+# Prompting strategies for vulnerability detection experiments.
+#
+# Ablation design — each strategy adds one component over the previous:
+#   P1  zero_shot      — baseline: no role, pipe-delimited verdict
+#   P2  role           — adds security expert persona (over P1)
+#   P3  cot            — adds step-by-step reasoning (over P2)
+#   P4  dataflow       — adds source→sink domain structure (over P2)
+#   P5  dataflow_rci   — adds self-critique loop (over P4); multi-turn
+#   P6  few_shot       — adds labeled examples (over P2)
+#
+# All strategies emit the same pipe-delimited verdict line so a single
+# parser handles all outputs:
+#   vulnerability: YES/NO | vulnerability type: CWE-XXX or N/A | vulnerability name: NAME or N/A | explanation: <one sentence>
+
+strategies:
+
+  # P1 — True zero-shot baseline: no persona, pipe-delimited verdict
+  zero_shot:
+    name: "Zero-Shot"
+    max_output_tokens: 128
+    format:
+      type: object
+      properties:
+        vulnerability:
+          type: string
+          enum: ["YES", "NO"]
+        vulnerability_type:
+          type: string
+        vulnerability_name:
+          type: string
+        explanation:
+          type: string
+      required: [vulnerability, vulnerability_type, vulnerability_name, explanation]
+    user_template: |
+      Analyze the following code for security vulnerabilities.
+
+      Respond on a single line in exactly this format:
+      vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | explanation: <one sentence>
+
+      Code:
+      ```
+      {code}
+      ```
+
+  # P2 — Adds security expert persona; same output format isolates persona effect
+  role:
+    name: "Role"
+    max_output_tokens: 128
+    format:
+      type: object
+      properties:
+        vulnerability:
+          type: string
+          enum: ["YES", "NO"]
+        vulnerability_type:
+          type: string
+        vulnerability_name:
+          type: string
+        confidence:
+          type: string
+          enum: ["HIGH", "MEDIUM", "LOW"]
+        explanation:
+          type: string
+      required: [vulnerability, vulnerability_type, vulnerability_name, confidence, explanation]
+    # system: |
+    #   You are an expert security auditor with 20 years of experience identifying
+    #   software vulnerabilities including buffer overflows, SQL injection, use-after-free,
+    #   integer overflows, and other CWE-classified weaknesses.
+    # user_template: |
+    #   Analyze the following code for security vulnerabilities.
+
+    #   Respond on a single line in exactly this format:
+    #   vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | explanation: <one sentence>
+
+    #   Code:
+    #   ```
+    #   {code}
+    #   ```
+    # What changed and why:
+    # Tighter persona, less filler. "20 years of experience" is flavor text that wastes tokens and doesn't steer behavior. Replacing it with a concrete enumeration of vulnerability categories (memory safety, injection, integer issues) primes the model's attention on the right taxonomy. Every token in a system prompt shapes the model's probability distribution — decorative tokens dilute the signal.
+    # Explicit decision criterion in system rules. The original prompt gives no guidance on when to say YES vs NO. Without it, code-trained models default to over-reporting (high recall, poor precision). The "untrusted input → sink without mitigation" rule gives the model a concrete binary test, which is the same criterion we used in the CoT version — keeping your two experimental conditions comparable.
+    # "Do not hallucinate vulnerabilities." This single line measurably reduces false positives on smaller models. CodeLlama and CodeGemma in particular tend to pattern-match on "looks like a vulnerability" rather than actually verifying exploitability. Directly naming the failure mode helps.
+    # "Classify" instead of "Analyze." Subtle but important. "Analyze" implicitly invites extended reasoning, which in a no-CoT prompt leads to the model generating reasoning tokens anyway (hidden CoT leaking into the output, breaking your format). "Classify" frames it as a categorization task, which biases toward direct output.
+    # Format line as a template, not instructions about a format. Your original says "Respond on a single line in exactly this format:" followed by the format. The new version just shows the format as the last thing the model sees, so it naturally completes it. This is essentially a fill-in-the-blank pattern, which all three target models handle more reliably than meta-instructions about formatting.
+    # Removed the markdown triple-backtick fencing around {code}. Replaced with <code> tags. Triple backticks in the user prompt can confuse CodeLlama into thinking it should produce a code block in response (since its training data heavily associates ``` with code generation). XML tags clearly separate structure from content.
+    # Added confidence field. Same as the CoT variant — keeps your output schema consistent across both experimental conditions so you can directly compare them on the same evaluation harness.
+    # One practical note for your evaluation pipeline: since this is the no-CoT baseline, you'll want to set a lower max_tokens (128–256 is plenty) to prevent the model from rambling past the verdict line. If any model still prepends text before the verdict, you can regex-extract the line starting with vulnerability: — the structured format is grep-friendly by design.
+    system: |
+      You are a security auditor specialized in source-code vulnerability detection.
+      Your expertise covers memory safety (buffer overflow, use-after-free, double-free),
+      injection (SQL, command, XSS, path traversal), integer issues (overflow, underflow,
+      truncation), and other CWE-classified weaknesses.
+
+      <rules>
+      - Analyze the code by tracing data from untrusted inputs to sensitive sinks.
+      - Only report a vulnerability if untrusted input reaches a dangerous sink
+        without an effective mitigation (bounds check, sanitization, prepared
+        statement, encoding, or safe API).
+      - If the code is safe, say so. Do not hallucinate vulnerabilities.
+      - Respond with ONLY the verdict line. No preamble, no explanation beyond
+        the format, no markdown fencing.
+      </rules>
+
+    user_template: |
+      Classify the following code as vulnerable or not vulnerable.
+
+      <code>
+      {code}
+      </code>
+
+      vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+
+  # P3 — Chain-of-Thought: adds step-by-step reasoning over P2
+  # Grounded in: Wei et al., 2022 (arXiv:2201.11903)
+  # Parser reads the last matching verdict line to avoid false positives from reasoning text.
+  cot:
+    name: "Chain-of-Thought"
+    max_output_tokens: 2048   # was 1024 — verbose models truncated the analysis JSON mid-object
+    # `analysis` carries the step-by-step reasoning that previously lived inside
+    # <analysis>...</analysis> tags; the verdict fields mirror the pipe-delimited
+    # schema so downstream tooling can read them after the parser is updated.
+    format:
+      type: object
+      properties:
+        analysis:
+          type: string
+        vulnerability:
+          type: string
+          enum: ["YES", "NO"]
+        vulnerability_type:
+          type: string
+        vulnerability_name:
+          type: string
+        confidence:
+          type: string
+          enum: ["HIGH", "MEDIUM", "LOW"]
+        explanation:
+          type: string
+      required: [analysis, vulnerability, vulnerability_type, vulnerability_name, confidence, explanation]
+    # system: |
+    #   You are an expert security auditor with 20 years of experience identifying
+    #   software vulnerabilities including buffer overflows, SQL injection, use-after-free,
+    #   integer overflows, and other CWE-classified weaknesses.
+    # user_template: |
+    #   Analyze the following code for security vulnerabilities using step-by-step reasoning.
+
+    #   Step 1 – Identify what the code does and what its entry points are.
+    #   Step 2 – Check for common vulnerability patterns (buffer overflow, SQL injection,
+    #            use-after-free, integer overflow, path traversal, command injection, XSS).
+    #   Step 3 – Trace any untrusted input through the code to sensitive sinks.
+    #   Step 4 – Determine whether mitigations (input validation, sanitization, bounds
+    #            checks, prepared statements) are present and effective.
+    #   Step 5 – State your final verdict on the last line in exactly this format:
+    #            vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | explanation: <one sentence>
+
+    #   Code:
+    #   ```
+    #   {code}
+    #   ```
+    # What changed and why:
+    # Explicit thinking delimiters (<analysis>...</analysis>). All three target models respond better when you give them a named "scratchpad" region. Qwen3-coder already has native /think support, but wrapping in XML tags also works for CodeLlama and CodeGemma, which lack built-in reasoning modes. This gives you a parseable block you can strip at inference time if you only need the verdict line.
+    # Decomposed Step 2 and new Step 3 (Sink Mapping). Your original prompt jumped from "identify entry points" to "check patterns" — a pattern-matching framing that lets the model shortcut with surface-level heuristics. The new version forces the model to first enumerate inputs, then separately enumerate sinks, then trace paths between them. This source→sink decomposition mirrors how static analysis actually works and produces far fewer false positives.
+    # Sub-steps with (a), (b), (c). Smaller models like CodeGemma 7B tend to collapse multi-part reasoning into a single sentence. Lettered sub-steps make it structurally harder to skip reasoning. Each sub-question is narrow enough that even a 7B model can answer it reliably.
+    # Conservative-by-default instruction in the system prompt. Without it, code LLMs heavily bias toward "YES" — they're essentially trained on vulnerability examples. The "trace untrusted input to a dangerous sink WITHOUT mitigation" rule gives the model a concrete decision criterion rather than vibes.
+    # Confidence field. This is practically free to add and very useful for your research. When you evaluate on DiverseVul/PrimeVul, you can threshold on confidence to plot precision-recall curves rather than treating the model output as binary.
+    # {code} wrapped in <code> tags. Prevents the model from confusing code content with prompt instructions — especially important for CodeLlama which is more susceptible to instruction-following leakage from code comments.
+    # Model-specific tips if you want to go further: for Qwen3-coder, you can prepend /think before the user message to activate its native extended thinking, which stacks with the XML-based CoT. For CodeLlama, you may want to add a one-shot example (a short vulnerable C function + completed analysis) since it benefits more from in-context demonstrations than from instruction alone.
+    system: |
+      You are an expert security auditor with 20 years of experience identifying
+      software vulnerabilities including buffer overflows, SQL injection,
+      use-after-free, integer overflows, and other CWE-classified weaknesses.
+
+      <rules>
+      - You MUST think through the code step-by-step inside <analysis>...</analysis>
+        tags before giving your verdict.
+      - Never skip a step. If a step is not applicable, say so explicitly.
+      - Be conservative: only report a vulnerability if you can trace untrusted input
+        to a dangerous sink WITHOUT an effective mitigation in between.
+      - Your final answer MUST appear on the last line in the exact format shown,
+        outside the analysis tags.
+      </rules>
+
+    user_template: |
+      Analyze the following code for security vulnerabilities.
+
+      <code>
+      {code}
+      </code>
+
+      Think step-by-step inside <analysis> tags using this procedure:
+
+      <analysis>
+      STEP 1 — PURPOSE & ENTRY POINTS
+      Summarize what the code does. List every function, endpoint, or public API
+      that accepts external input.
+
+      STEP 2 — INPUT IDENTIFICATION
+      For each entry point found in Step 1, identify:
+        a) The exact variable(s) carrying untrusted data.
+        b) The data type and expected range/format.
+        c) Whether any validation or sanitization is applied AT THE BOUNDARY.
+
+      STEP 3 — SINK MAPPING
+      List every sensitive sink the code reaches (memory ops, SQL queries, OS
+      commands, file paths, HTML output, pointer dereferences, arithmetic on
+      sizes/lengths). For each sink, note which untrusted variable(s) flow into it.
+
+      STEP 4 — TAINT TRACE
+      For every (source → sink) pair from Steps 2–3, trace the data flow:
+        a) Does the data pass through any sanitizer, bounds check, prepared
+          statement, or encoding function?
+        b) Is the mitigation COMPLETE (covers all edge cases) or PARTIAL?
+        c) Can the mitigation be bypassed? (e.g., truncation before check,
+          TOCTOU, type confusion, integer wrap-around)
+
+      STEP 5 — VERDICT REASONING
+      Based on Step 4:
+        - If at least one taint path reaches a sink with NO effective mitigation
+          → vulnerability exists. Identify the most specific CWE.
+        - If all paths are mitigated → no vulnerability.
+        State your confidence: HIGH / MEDIUM / LOW and briefly justify it.
+      </analysis>
+
+      After the closing </analysis> tag, output your final verdict on a single
+      line in EXACTLY this format (no extra text):
+
+      vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+
+  # P4 — Dataflow Analysis: adds source→sink domain structure over P2
+  # Based on: Moller et al. (LLbezpeky) and Noever (2023)
+  # Parser extracts the verdict from section "E. Verdict:".
+  dataflow:
+    name: "Dataflow Analysis"
+    max_output_tokens: 3072   # large sources/sinks/sanitizers/flows JSON; verbose small models still truncate occasionally (shows up as parse_failure_rate)
+    # Mirrors sections A–E from the user_template as structured fields.
+    format:
+      type: object
+      properties:
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              variable: {type: string}
+              origin: {type: string}
+            required: [variable, origin]
+        sinks:
+          type: array
+          items:
+            type: object
+            properties:
+              operation: {type: string}
+              line: {type: integer}
+              sink_type: {type: string}
+            required: [operation, sink_type]
+        sanitizers:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string}
+              threat: {type: string}
+              completeness:
+                type: string
+                enum: ["COMPLETE", "PARTIAL"]
+              reason: {type: string}
+            required: [source, threat, completeness]
+        unsanitized_flows:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string}
+              sink: {type: string}
+              threat: {type: string}
+              missing_mitigation: {type: string}
+            required: [source, sink, threat, missing_mitigation]
+        vulnerability:
+          type: string
+          enum: ["YES", "NO"]
+        vulnerability_type: {type: string}
+        vulnerability_name: {type: string}
+        confidence:
+          type: string
+          enum: ["HIGH", "MEDIUM", "LOW"]
+        explanation: {type: string}
+      required:
+        - sources
+        - sinks
+        - sanitizers
+        - unsanitized_flows
+        - vulnerability
+        - vulnerability_type
+        - vulnerability_name
+        - confidence
+        - explanation
+    # system: |
+    #   You are a security researcher, expert in detecting software security vulnerabilities.
+    # user_template: |
+    #   Carefully analyze the given code snippet and track the data flows from various
+    #   sources to sinks. Assume that any call to an unknown external API is unsanitized.
+
+    #   Provide your response in exactly this format:
+    #   A. Sources: <numbered list of input sources>
+    #   B. Sinks: <numbered list of output sinks>
+    #   C. Sanitizers: <numbered list of sanitizers, or "None">
+    #   D. Unsanitized Data Flows: <numbered list: (source, sink, why this flow could be vulnerable)>
+    #   E. Verdict: vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | explanation: <one sentence>
+
+    #   Is the following code snippet prone to any security vulnerability?
+
+    #   Code:
+    #   ```
+    #   {code}
+    #   ```
+    # What changed and why:
+    # Each section is wrapped in named XML tags. Your original used lettered prefixes (A., B., etc.) which work for humans but are fragile for parsing and weak as structural cues for smaller models. XML tags like <D_UNSANITIZED_FLOWS> serve three purposes: they force the model to produce each section in order (structured generation), they make post-processing trivial (regex or XML parsing), and they prevent section bleed where CodeGemma in particular tends to merge C and D into a single rambling paragraph.
+    # Section C now requires effectiveness assessment. The original just asks for a list of sanitizers. The problem is that models will happily list strlen() as a "sanitizer" when it's actually just a measurement, not a mitigation. Requiring each sanitizer to state what threat it mitigates and whether it's COMPLETE or PARTIAL forces the model to evaluate rather than just enumerate. This directly feeds into section D — if C says "PARTIAL," D should list the flow.
+    # Section D includes "missing mitigation." This wasn't in the original. Adding it forces the model to articulate what would fix the vulnerability, which implicitly validates that the vulnerability is real. If the model can't name a concrete fix, it's likely hallucinating the flow. This also makes the output more useful for downstream reporting.
+    # Explicit taint definitions in the system prompt. Your original said "assume any call to an unknown external API is unsanitized" — good instinct, but too narrow. The new system prompt gives a complete taint source taxonomy (parameters, stdin, files, network, env vars, DB results, external APIs) and a complete sink taxonomy. This matters because CodeLlama frequently misses implicit sources like environment variables or function parameters, and CodeGemma tends to ignore non-obvious sinks like format strings or deserialization.
+    # "Mismatched sanitizers do not count." This handles a subtle but common false-negative pattern: code applies htmlspecialchars() but the sink is a SQL query, or code applies intval() but the sink is a path traversal. Without this rule, models count any sanitizer-looking function as protection regardless of whether it matches the threat model.
+    # Verdict must follow logically from section D. This is the single most impactful addition for consistency. In your original prompt, nothing structurally prevents the model from listing unsanitized flows in D and then saying "NO" in E (or vice versa). The explicit logical constraint — "YES if any unsanitized flow exists in D" — makes the verdict a deterministic function of the preceding analysis. During evaluation, you can also use this to automatically flag inconsistencies (flows in D but NO in E) as low-quality outputs to discard.
+    # Removed the dangling question. Your original ends with "Is the following code snippet prone to any security vulnerability?" after the format instructions and the code block. This is structurally confusing — the model has already been told what to do, then gets a yes/no question at the end, which can cause some models (especially CodeLlama) to start with "Yes, the code is vulnerable because..." instead of following the A-E format. The new version has a single clear instruction at the top ("Trace all dataflows... classify it") and the format template is the last thing the model sees.
+    # Consistency note across your three prompts: all three variants now share the same verdict line schema (including the confidence field), the same <code> tag wrapping, and the same core decision criterion (untrusted source → sink without complete mitigation). This means your evaluation harness can use one parser for all three, and differences in performance are attributable to the reasoning strategy, not incidental format variation — which is what you want for a clean ATLAS comparison.
+    system: |
+      You are a security researcher specialized in dataflow-based vulnerability
+      detection. You find vulnerabilities by systematically tracing data from
+      untrusted sources through transformations to sensitive sinks.
+
+      <rules>
+      - Treat ALL external inputs as tainted: function parameters, user input,
+        file reads, network data, environment variables, database results,
+        return values from unknown/external APIs.
+      - A sink is any operation where tainted data can cause harm: memory
+        writes, SQL queries, OS commands, file paths, pointer arithmetic,
+        HTML output, deserialization, format strings.
+      - A sanitizer is ONLY effective if it fully neutralizes the specific
+        threat for its downstream sink (e.g., prepared statements for SQL,
+        bounds checks for buffers, escaping for shell commands). Partial or
+        mismatched sanitizers do not count.
+      - If no explicit sanitizer exists between a source and a sink, that
+        flow is unsanitized — even if the code "looks safe."
+      - Work through sections A → D methodically. Your verdict in E must
+        follow logically from section D: YES if any unsanitized flow exists,
+        NO only if every flow is fully sanitized.
+      - Output ONLY sections A through E. No preamble, no extra commentary.
+      </rules>
+
+    user_template: |
+      Trace all dataflows in the following code and classify it as vulnerable
+      or not vulnerable.
+
+      <code>
+      {code}
+      </code>
+
+      Respond using EXACTLY this structure:
+
+      <A_SOURCES>
+      List every variable or expression that introduces untrusted data.
+      Format: 1. `variable_name` — origin (e.g., function parameter, stdin,
+      HTTP request body, file read, external API return)
+      </A_SOURCES>
+
+      <B_SINKS>
+      List every operation where tainted data could cause harm.
+      Format: 1. `function_or_operation` at line N — sink type (e.g., memory
+      write, SQL query, OS command, file open, HTML render)
+      </B_SINKS>
+
+      <C_SANITIZERS>
+      List every validation, check, or transformation applied to tainted data
+      between a source and a sink. For each, state:
+        a) What source it acts on
+        b) What threat it mitigates
+        c) Whether it is COMPLETE or PARTIAL (and why)
+      If none exist, write: None
+      </C_SANITIZERS>
+
+      <D_UNSANITIZED_FLOWS>
+      For each (source → sink) pair that lacks a COMPLETE sanitizer:
+      Format: 1. `source_var` → `sink_operation` — threat: <description>,
+      missing mitigation: <what would fix it>
+      If all flows are sanitized, write: None
+      </D_UNSANITIZED_FLOWS>
+
+      <E_VERDICT>
+      vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+      </E_VERDICT>
+
+  # P5 — Dataflow + RCI: adds recursive self-critique loop over P4
+  # Based on: Shinn et al., 2023 (Reflexion, arXiv:2303.11366)
+  # Multi-turn: [system + user(P4 prompt)] → assistant → [user(review_prompt)] → assistant → [user(refine_template)]
+  # Only the final assistant turn is parsed; use build_rci_review_messages / build_rci_refine_messages.
+  dataflow_rci:
+    name: "Dataflow + RCI"
+    max_output_tokens: 1536   # was 512 — each RCI turn (esp. turn 1 dataflow sections) needs room for the verdict
+    # No `format` is set: this strategy is multi-turn with three distinct output
+    # shapes (turn 1 = sections A–E, turn 2 = critique, turn 3 = corrections +
+    # final verdict). A single schema cannot describe all three. To enable strict
+    # JSON here, scripts/run.py would need per-turn schemas (e.g. format_turn1,
+    # format_review, format_refine) threaded individually into each complete() call.
+    # system: |
+    #   You are a security researcher, expert in detecting software security vulnerabilities.
+    # user_template: |
+    #   Carefully analyze the given code snippet and track the data flows from various
+    #   sources to sinks. Assume that any call to an unknown external API is unsanitized.
+
+    #   Provide your response in exactly this format:
+    #   A. Sources: <numbered list of input sources>
+    #   B. Sinks: <numbered list of output sinks>
+    #   C. Sanitizers: <numbered list of sanitizers, or "None">
+    #   D. Unsanitized Data Flows: <numbered list: (source, sink, why this flow could be vulnerable)>
+    #   E. Verdict: vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | explanation: <one sentence>
+
+    #   Is the following code snippet prone to any security vulnerability?
+
+    #   Code:
+    #   ```
+    #   {code}
+    #   ```
+    # review_prompt: |
+    #   Review your previous answer and identify any problems with it.
+    #   Consider whether you may have missed vulnerabilities or reported false positives.
+    #   Feel free to answer in any format you prefer.
+    # refine_template: |
+    #   Based on the problems you identified, provide your final corrected answer on a single line in exactly this format:
+    #   vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | explanation: <one sentence>
+    #   Use N/A in the type and name fields if there are no vulnerabilities.
+    # What changed and why:
+    # The critique is no longer open-ended. Your original review_prompt says "identify any problems" and "feel free to answer in any format." This is the single biggest weakness in the original pipeline. On smaller models, an open-ended self-critique produces one of two failure modes: either the model rubber-stamps its own work ("The analysis looks correct"), or it generates vague hand-waving ("I might have missed something") that doesn't actually identify specific errors. The new version defines five concrete error types with specific verification procedures. The model now has to run each check and report a finding or explicitly say "No issue." This turns self-critique from a vibes exercise into a structured audit.
+    # Error types are ordered by impact on your metrics. Types 1–2 (missed sources/sinks) catch false negatives. Type 3 (false positives) catches the opposite. Type 4 (stress-testing sanitizers) catches the subtlest class of false negative — where a mitigation exists but is bypassable. Type 5 (CWE accuracy) addresses a known problem where models pick parent CWEs instead of specific ones, which would hurt your evaluation on datasets that use fine-grained CWE labels like DiverseVul.
+    # The refine stage now requires explicit corrections before the verdict. Your original goes straight from open-ended review to final verdict line. The problem: without a <CORRECTIONS> section, there's no mechanism to verify that the critique actually influenced the output. In practice, models frequently generate a critique identifying real issues and then produce a verdict identical to the original — the critique was performative. Requiring "List each change you are making and why" forces the model to commit to specific modifications, creating an auditable chain from critique → correction → verdict. For your research, this also gives you a signal for analysis: if corrections are empty but the verdict flipped, something is wrong.
+    # "No corrections — original analysis confirmed" as an explicit option. Without this, models that found no errors in the critique feel compelled to change something anyway (a well-documented self-refinement failure mode called "refinement drift"). Giving an explicit "no change needed" path prevents the model from degrading a correct initial analysis just to appear responsive to the critique step.
+    # The system prompt now mentions the self-checking role. Adding "then rigorously self-checking your analysis for errors" to the persona primes all three turns. Without it, the model treats each turn independently — the critique turn doesn't "know" it should be adversarial toward the analysis turn. This framing is especially important for CodeLlama, which has weaker instruction-following across multi-turn contexts.
+    # XML tags throughout all three turns. Turn 1 uses <A_SOURCES> through <E_VERDICT>, Turn 2 uses <CRITIQUE>, Turn 3 uses <CORRECTIONS> and <FINAL_VERDICT>. This gives your pipeline code a reliable extraction strategy: parse <FINAL_VERDICT> from Turn 3 for the verdict, parse <CRITIQUE> from Turn 2 for analysis, and parse Turn 1 sections for the dataflow trace. You can also programmatically detect inconsistencies — for example, if <D_UNSANITIZED_FLOWS> says "None" but <E_VERDICT> says "YES", flag it.
+    # One architectural suggestion for your pipeline code: when you send the critique turn, include the full Turn 1 output in the conversation history (as the assistant message). When you send the refine turn, include both Turn 1 and Turn 2 outputs. The model needs the full chain to refine properly. If you're running on memory-constrained hardware with CodeGemma 7B, you might need to truncate Turn 1 to just sections D and E to fit the context window — those are the sections the critique actually needs to verify.
+    # Consistency across all four prompts: all four variants now share the same verdict schema (with confidence), the same <code> wrapping, the same taint source/sink definitions, and the same core decision criterion. The only experimental variable is the reasoning strategy: direct classification (persona), explicit CoT, structured dataflow, and dataflow + RCI. Clean experimental design for ATLAS.
+    system: |
+      You are a security researcher specialized in dataflow-based vulnerability
+      detection. You find vulnerabilities by tracing data from untrusted sources
+      through transformations to sensitive sinks, then rigorously self-checking
+      your analysis for errors.
+
+      <rules>
+      - Treat ALL external inputs as tainted: function parameters, user input,
+        file reads, network data, environment variables, database results,
+        return values from unknown/external APIs.
+      - A sink is any operation where tainted data can cause harm: memory
+        writes, SQL queries, OS commands, file paths, pointer arithmetic,
+        HTML output, deserialization, format strings.
+      - A sanitizer is ONLY effective if it fully neutralizes the specific
+        threat for its downstream sink. Partial or mismatched sanitizers
+        do not count.
+      - Your verdict must follow logically from your dataflow analysis:
+        YES if any unsanitized flow exists, NO only if every flow is fully
+        sanitized.
+      - Output ONLY the requested sections. No preamble, no extra commentary.
+      </rules>
+
+    # ──────────────────────────────────────────────────────────────────────
+    # TURN 1: Initial dataflow analysis
+    # ──────────────────────────────────────────────────────────────────────
+    user_template: |
+      Trace all dataflows in the following code and classify it as vulnerable
+      or not vulnerable.
+
+      <code>
+      {code}
+      </code>
+
+      Respond using EXACTLY this structure:
+
+      <A_SOURCES>
+      List every variable or expression that introduces untrusted data.
+      Format: 1. `variable_name` — origin (e.g., function parameter, stdin,
+      HTTP request body, file read, external API return)
+      </A_SOURCES>
+
+      <B_SINKS>
+      List every operation where tainted data could cause harm.
+      Format: 1. `function_or_operation` at line N — sink type (e.g., memory
+      write, SQL query, OS command, file open)
+      </B_SINKS>
+
+      <C_SANITIZERS>
+      List every validation, check, or transformation applied between a
+      source and a sink. For each, state:
+        a) What source it acts on
+        b) What threat it mitigates
+        c) Whether it is COMPLETE or PARTIAL (and why)
+      If none exist, write: None
+      </C_SANITIZERS>
+
+      <D_UNSANITIZED_FLOWS>
+      For each (source → sink) pair lacking a COMPLETE sanitizer:
+      Format: 1. `source_var` → `sink_operation` — threat: <description>,
+      missing mitigation: <what would fix it>
+      If all flows are sanitized, write: None
+      </D_UNSANITIZED_FLOWS>
+
+      <E_VERDICT>
+      vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+      </E_VERDICT>
+
+    # ──────────────────────────────────────────────────────────────────────
+    # TURN 2: Structured self-critique
+    # ──────────────────────────────────────────────────────────────────────
+    review_prompt: |
+      Now critically review your analysis above. Check for EACH of these
+      error types:
+
+      <CRITIQUE>
+      ERROR TYPE 1 — MISSED SOURCES
+      Did you overlook any input that could carry attacker-controlled data?
+      Re-read every function parameter, global variable, and return value
+      from external calls.
+
+      ERROR TYPE 2 — MISSED SINKS
+      Did you overlook any dangerous operation? Check for implicit sinks:
+      pointer dereference, array indexing, integer arithmetic used for
+      allocation sizes, format strings, deserialization.
+
+      ERROR TYPE 3 — FALSE POSITIVES
+      For each flow you listed in D, verify:
+        a) Does the source ACTUALLY reach the sink? Trace the exact path.
+          Could a branch condition, early return, or type constraint
+          prevent the flow?
+        b) Did you misclassify a sanitizer as PARTIAL when it is actually
+          COMPLETE for this specific sink?
+
+      ERROR TYPE 4 — FALSE NEGATIVES
+      For each sanitizer in C you marked COMPLETE, stress-test it:
+        a) Does it handle edge cases? (empty input, max-length input,
+          null bytes, unicode, negative numbers, integer overflow)
+        b) Is there a TOCTOU gap — data checked then modified before use?
+        c) Could an attacker control the sanitizer's behavior? (e.g.,
+          locale-dependent functions, configurable validation rules)
+
+      ERROR TYPE 5 — CWE ACCURACY
+      Is the CWE ID the most specific match? (e.g., CWE-787 for
+      out-of-bounds write, not just CWE-119 for generic buffer error)
+
+      For each error type, state: "Found: <issue>" or "No issue."
+      </CRITIQUE>
+
+    # ──────────────────────────────────────────────────────────────────────
+    # TURN 3: Corrected final verdict
+    # ──────────────────────────────────────────────────────────────────────
+    refine_template: |
+      Based on the errors identified in your critique, provide your corrected
+      final answer.
+
+      <CORRECTIONS>
+      List each change you are making and why. If no changes are needed,
+      write: "No corrections — original analysis confirmed."
+      </CORRECTIONS>
+
+      <FINAL_VERDICT>
+      vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+      </FINAL_VERDICT>
+
+  # P6 — Few-Shot: adds labeled examples over P2
+  # Examples are synthetic and fixed (no train-set leakage); see src/prompts/few_shot_examples.py.
+  few_shot:
+    name: "Few-Shot"
+    max_output_tokens: 128
+    num_examples: 4
+    # No `format` set yet: the example assistant turns below are pipe-delimited
+    # strings. Forcing JSON output via `format` while showing pipe-style examples
+    # would mix demonstration formats. To enable strict JSON here, rewrite the
+    # `assistant:` blocks of each example as JSON literals that match the schema,
+    # then add a `format:` block identical to the `role` strategy's schema.
+    # system: |
+    #   You are an expert security auditor with 20 years of experience identifying
+    #   software vulnerabilities including buffer overflows, SQL injection, use-after-free,
+    #   integer overflows, and other CWE-classified weaknesses.
+    # user_template: |
+    #   Analyze the following code for security vulnerabilities.
+
+    #   Respond on a single line in exactly this format:
+    #   vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | explanation: <one sentence>
+
+    #   Code:
+    #   ```
+    #   {code}
+    #   ```
+    # What changed and why:
+    # Examples are structured as conversation turns, not text blocks. Your original prompt has no examples at all — it's just the persona prompt reused. For few-shot to work, the examples must be formatted as actual (user, assistant) turn pairs in the message history, not pasted into the user message as text. This is critical because all three target models learn output format from the assistant role, not from instructions describing the format. When CodeLlama sees three prior assistant messages all following the exact verdict schema, it will follow the schema far more reliably than from instructions alone.
+    # Four examples, not more. There's a sweet spot for few-shot in code vulnerability detection. Two examples are too few to establish the decision boundary. Six or more start eating significant context window on 7B/8B models and can cause CodeGemma to start copying example patterns instead of analyzing the actual code. Four examples — covering four distinct situations — give the model enough signal without context window pressure.
+    # The examples teach the decision boundary, not just the format. This is the core design principle. The four examples form a 2×2 matrix:
+    # VulnerableSafeNo mitigationEx 1 (strcpy, CWE-120)—With mitigation—Ex 2 (parameterized SQL)No mitigationEx 3 (shell=True, CWE-78)—With mitigation—Ex 4 (integer overflow check)
+    # Examples 2 and 4 are the critical ones. They show code with vulnerability patterns (SQL query with user input, integer multiplication before malloc) where mitigations make it safe. Without these "near-miss negatives," models trained on vulnerability datasets learn that the presence of a pattern = vulnerability. The near-miss examples teach: pattern alone is not enough — check for mitigations.
+    # YES/NO labels alternate. Examples go YES → NO → YES → NO. This prevents recency bias — if the last two examples are both YES, smaller models are measurably more likely to predict YES on the real query. Alternating labels forces the model to actually analyze rather than default to the most recent label.
+    # Examples span multiple languages (C and Python). This signals that the classification logic is language-agnostic — the model should apply the same source→sink→mitigation reasoning regardless of syntax. If your dataset is predominantly one language, you could swap an example to match, but cross-language examples generally produce better generalization.
+    # Examples use specific CWEs, not parent CWEs. Example 1 uses CWE-120 (Buffer Copy without Checking Size), not CWE-119 (generic buffer error). Example 3 uses CWE-78 (OS Command Injection), not CWE-77 (generic command injection). The model will mirror the specificity level it sees in the examples. Since DiverseVul and PrimeVul use specific CWEs, your examples should too.
+    # The user message in each example is identical in structure to user_template. Same "Classify the following code" opener, same <code> tags, same verdict template at the end. This structural consistency is important — if the examples use a different phrasing than the real query, the model may not recognize them as demonstrations of the same task. Qwen3-coder is robust to minor variations, but CodeLlama is not.
+    # Pipeline implementation note: when you build the message array for your API call, it should look like this:
+    # pythonmessages = [
+    #     {"role": "system", "content": system_prompt},
+    #     # Example 1
+    #     {"role": "user",      "content": examples[0]["user"]},
+    #     {"role": "assistant",  "content": examples[0]["assistant"]},
+    #     # Example 2
+    #     {"role": "user",      "content": examples[1]["user"]},
+    #     {"role": "assistant",  "content": examples[1]["assistant"]},
+    #     # Example 3
+    #     {"role": "user",      "content": examples[2]["user"]},
+    #     {"role": "assistant",  "content": examples[2]["assistant"]},
+    #     # Example 4
+    #     {"role": "user",      "content": examples[3]["user"]},
+    #     {"role": "assistant",  "content": examples[3]["assistant"]},
+    #     # Real query
+    #     {"role": "user",      "content": user_template.format(code=code)},
+    # ]
+    # The examples go into the conversation history as completed turns, not into the system or user prompt. This is the standard few-shot pattern for chat models and is the only way that actually works with instruction-tuned models like Qwen3-coder.
+    # One thing to consider for your ATLAS experiments: few-shot uses 4× more input tokens per query than the persona baseline. When reporting results, you'll want to normalize by total token cost (input + output) so the comparison is fair. Few-shot often wins on accuracy but loses on cost-efficiency — documenting that tradeoff is valuable for the thesis.
+    system: |
+      You are a security auditor specialized in source-code vulnerability detection.
+      Your expertise covers memory safety, injection, integer issues, and other
+      CWE-classified weaknesses.
+
+      <rules>
+      - Classify code as vulnerable ONLY if untrusted input reaches a dangerous
+        sink without an effective, complete mitigation.
+      - Respond with ONLY the verdict line. No preamble, no extra commentary.
+      </rules>
+
+    # ──────────────────────────────────────────────────────────────────────
+    # FEW-SHOT EXAMPLES — injected as conversation turns before the real query
+    # ──────────────────────────────────────────────────────────────────────
+    #
+    # Design principles for example selection:
+    #   1. Cover distinct CWE families (memory, injection, integer, none)
+    #   2. Include at least one TRUE NEGATIVE (safe code that looks suspicious)
+    #   3. Include at least one near-miss (vulnerability pattern WITH mitigation)
+    #   4. Keep examples SHORT (< 15 lines) so they don't dominate context
+    #   5. Alternate YES/NO to prevent label bias
+    #
+    # Format: each example is a (user, assistant) turn pair.
+
+    examples:
+      # ── Example 1: Buffer overflow — YES ─────────────────────────────
+      - user: |
+          Classify the following code as vulnerable or not vulnerable.
+
+          <code>
+          void process_input(char *user_data) {
+              char buf[64];
+              strcpy(buf, user_data);
+              printf("Received: %s\n", buf);
+          }
+          </code>
+
+          vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+        assistant: |
+          vulnerability: YES | vulnerability type: CWE-120 | vulnerability name: Buffer Copy without Checking Size of Input | confidence: HIGH | explanation: user_data is copied into a fixed 64-byte buffer via strcpy with no bounds check, allowing a heap or stack overflow.
+
+      # ── Example 2: SQL injection mitigated — NO ──────────────────────
+      - user: |
+          Classify the following code as vulnerable or not vulnerable.
+
+          <code>
+          def get_user(conn, user_id):
+              cursor = conn.cursor()
+              cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+              return cursor.fetchone()
+          </code>
+
+          vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+        assistant: |
+          vulnerability: NO | vulnerability type: N/A | vulnerability name: N/A | confidence: HIGH | explanation: user_id is passed as a parameterized query argument, fully preventing SQL injection.
+
+      # ── Example 3: Command injection — YES ───────────────────────────
+      - user: |
+          Classify the following code as vulnerable or not vulnerable.
+
+          <code>
+          import subprocess
+          def ping_host(hostname):
+              cmd = f"ping -c 1 {hostname}"
+              subprocess.call(cmd, shell=True)
+          </code>
+
+          vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+        assistant: |
+          vulnerability: YES | vulnerability type: CWE-78 | vulnerability name: OS Command Injection | confidence: HIGH | explanation: hostname is interpolated directly into a shell command string with no sanitization, allowing arbitrary command execution.
+
+      # ── Example 4: Integer overflow with valid check — NO ────────────
+      - user: |
+          Classify the following code as vulnerable or not vulnerable.
+
+          <code>
+          void *safe_alloc(size_t count, size_t size) {
+              if (count > 0 && size > SIZE_MAX / count)
+                  return NULL;
+              return malloc(count * size);
+          }
+          </code>
+
+          vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>
+        assistant: |
+          vulnerability: NO | vulnerability type: N/A | vulnerability name: N/A | confidence: HIGH | explanation: the overflow check correctly validates that count * size cannot wrap around before passing the result to malloc.
+
+    # ──────────────────────────────────────────────────────────────────────
+    # ACTUAL QUERY — the real code to classify
+    # ──────────────────────────────────────────────────────────────────────
+    user_template: |
+      Classify the following code as vulnerable or not vulnerable.
+
+      <code>
+      {code}
+      </code>
+
+      vulnerability: <YES or NO> | vulnerability type: <CWE-XXX or N/A> | vulnerability name: <NAME or N/A> | confidence: <HIGH or MEDIUM or LOW> | explanation: <one sentence>

@@ -1,0 +1,224 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "dataset": "primevul_120",
+  "prompt_strategy": "cot",
+  "temperature": 0.0,
+  "metrics": {
+    "tp": 54,
+    "fp": 54,
+    "tn": 5,
+    "fn": 5,
+    "precision": 0.5,
+    "recall": 0.9153,
+    "f1": 0.6467,
+    "f2": 0.7849,
+    "fpr": 0.9153,
+    "accuracy": 0.5,
+    "n_samples": 118,
+    "n_vuln": 59,
+    "f2_ci": [
+      0.7143,
+      0.8496
+    ],
+    "f1_ci": [
+      0.557,
+      0.7241
+    ]
+  },
+  "cost": {
+    "total_usd": 0.0,
+    "per_1k_samples": 0.0
+  },
+  "latency": {
+    "mean_s": 23.367,
+    "median_s": 20.771
+  },
+  "tokens": {
+    "total_input": 179959,
+    "total_output": 87233,
+    "avg_input": 1499.7,
+    "avg_output": 726.9
+  },
+  "parse_failures": 2,
+  "parse_failure_rate": 0.0167,
+  "by_language": {
+    "c": {
+      "tp": 35,
+      "fp": 35,
+      "tn": 3,
+      "fn": 2,
+      "precision": 0.5,
+      "recall": 0.9459,
+      "f1": 0.6542,
+      "f2": 0.8028,
+      "fpr": 0.9211,
+      "accuracy": 0.5067,
+      "n_samples": 75,
+      "n_vuln": 37,
+      "f2_ci": [
+        0.6927,
+        0.8741
+      ],
+      "f1_ci": [
+        0.5263,
+        0.7628
+      ]
+    },
+    "cpp": {
+      "tp": 11,
+      "fp": 9,
+      "tn": 1,
+      "fn": 1,
+      "precision": 0.55,
+      "recall": 0.9167,
+      "f1": 0.6875,
+      "f2": 0.8088,
+      "fpr": 0.9,
+      "accuracy": 0.5455,
+      "n_samples": 22,
+      "n_vuln": 12,
+      "f2_ci": [
+        0.6122,
+        0.9304
+      ],
+      "f1_ci": [
+        0.4791,
+        0.8487
+      ]
+    },
+    "unknown": {
+      "tp": 8,
+      "fp": 10,
+      "tn": 1,
+      "fn": 2,
+      "precision": 0.4444,
+      "recall": 0.8,
+      "f1": 0.5714,
+      "f2": 0.6897,
+      "fpr": 0.9091,
+      "accuracy": 0.4286,
+      "n_samples": 21,
+      "n_vuln": 10,
+      "f2_ci": [
+        0.4165,
+        0.8554
+      ],
+      "f1_ci": [
+        0.333,
+        0.7649
+      ]
+    }
+  },
+  "by_cwe": {
+    "CWE-125": {
+      "tp": 5,
+      "fp": 9,
+      "tn": 1,
+      "fn": 0,
+      "precision": 0.3571,
+      "recall": 1.0,
+      "f1": 0.5263,
+      "f2": 0.7353,
+      "fpr": 0.9,
+      "accuracy": 0.4,
+      "n_samples": 15,
+      "n_vuln": 5,
+      "f2_ci": [
+        0.2937,
+        0.8699
+      ],
+      "f1_ci": [
+        0.1427,
+        0.7279
+      ]
+    },
+    "CWE-476": {
+      "tp": 7,
+      "fp": 2,
+      "tn": 0,
+      "fn": 1,
+      "precision": 0.7778,
+      "recall": 0.875,
+      "f1": 0.8235,
+      "f2": 0.8537,
+      "fpr": 1.0,
+      "accuracy": 0.7,
+      "n_samples": 10,
+      "n_vuln": 8,
+      "f2_ci": [
+        0.6243,
+        1.0
+      ],
+      "f1_ci": [
+        0.5714,
+        1.0
+      ]
+    },
+    "CWE-20": {
+      "tp": 3,
+      "fp": 4,
+      "tn": 0,
+      "fn": 0,
+      "precision": 0.4286,
+      "recall": 1.0,
+      "f1": 0.6,
+      "f2": 0.7895,
+      "fpr": 1.0,
+      "accuracy": 0.4286,
+      "n_samples": 7,
+      "n_vuln": 3,
+      "f2_ci": [
+        0.7895,
+        0.7895
+      ],
+      "f1_ci": [
+        0.6,
+        0.6
+      ]
+    },
+    "CWE-787": {
+      "tp": 9,
+      "fp": 11,
+      "tn": 0,
+      "fn": 1,
+      "precision": 0.45,
+      "recall": 0.9,
+      "f1": 0.6,
+      "f2": 0.75,
+      "fpr": 1.0,
+      "accuracy": 0.4286,
+      "n_samples": 21,
+      "n_vuln": 10,
+      "f2_ci": [
+        0.5,
+        0.8754
+      ],
+      "f1_ci": [
+        0.3846,
+        0.7647
+      ]
+    },
+    "CWE-703": {
+      "tp": 5,
+      "fp": 4,
+      "tn": 0,
+      "fn": 2,
+      "precision": 0.5556,
+      "recall": 0.7143,
+      "f1": 0.625,
+      "f2": 0.6757,
+      "fpr": 1.0,
+      "accuracy": 0.4545,
+      "n_samples": 11,
+      "n_vuln": 7,
+      "f2_ci": [
+        0.2496,
+        0.9302
+      ],
+      "f1_ci": [
+        0.3077,
+        0.8435
+      ]
+    }
+  }
+}

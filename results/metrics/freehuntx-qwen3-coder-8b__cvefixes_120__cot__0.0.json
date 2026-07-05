@@ -1,0 +1,245 @@
+{
+  "model": "freehuntx/qwen3-coder:8b",
+  "dataset": "cvefixes_120",
+  "prompt_strategy": "cot",
+  "temperature": 0.0,
+  "metrics": {
+    "tp": 44,
+    "fp": 43,
+    "tn": 17,
+    "fn": 16,
+    "precision": 0.5057,
+    "recall": 0.7333,
+    "f1": 0.5986,
+    "f2": 0.6728,
+    "fpr": 0.7167,
+    "accuracy": 0.5083,
+    "n_samples": 120,
+    "n_vuln": 60,
+    "f2_ci": [
+      0.5743,
+      0.7597
+    ],
+    "f1_ci": [
+      0.5,
+      0.6875
+    ]
+  },
+  "cost": {
+    "total_usd": 0.0,
+    "per_1k_samples": 0.0
+  },
+  "latency": {
+    "mean_s": 7.334,
+    "median_s": 7.012
+  },
+  "tokens": {
+    "total_input": 123627,
+    "total_output": 57248,
+    "avg_input": 1030.2,
+    "avg_output": 477.1
+  },
+  "parse_failures": 0,
+  "parse_failure_rate": 0.0,
+  "by_language": {
+    "python": {
+      "tp": 5,
+      "fp": 5,
+      "tn": 2,
+      "fn": 3,
+      "precision": 0.5,
+      "recall": 0.625,
+      "f1": 0.5556,
+      "f2": 0.5952,
+      "fpr": 0.7143,
+      "accuracy": 0.4667,
+      "n_samples": 15,
+      "n_vuln": 8,
+      "f2_ci": [
+        0.1721,
+        0.8654
+      ],
+      "f1_ci": [
+        0.1535,
+        0.8
+      ]
+    },
+    "c": {
+      "tp": 7,
+      "fp": 12,
+      "tn": 2,
+      "fn": 6,
+      "precision": 0.3684,
+      "recall": 0.5385,
+      "f1": 0.4375,
+      "f2": 0.493,
+      "fpr": 0.8571,
+      "accuracy": 0.3333,
+      "n_samples": 27,
+      "n_vuln": 13,
+      "f2_ci": [
+        0.2172,
+        0.685
+      ],
+      "f1_ci": [
+        0.2139,
+        0.6286
+      ]
+    },
+    "php": {
+      "tp": 7,
+      "fp": 2,
+      "tn": 1,
+      "fn": 1,
+      "precision": 0.7778,
+      "recall": 0.875,
+      "f1": 0.8235,
+      "f2": 0.8537,
+      "fpr": 0.6667,
+      "accuracy": 0.7273,
+      "n_samples": 11,
+      "n_vuln": 8,
+      "f2_ci": [
+        0.6238,
+        1.0
+      ],
+      "f1_ci": [
+        0.5714,
+        1.0
+      ]
+    },
+    "ruby": {
+      "tp": 1,
+      "fp": 5,
+      "tn": 1,
+      "fn": 1,
+      "precision": 0.1667,
+      "recall": 0.5,
+      "f1": 0.25,
+      "f2": 0.3571,
+      "fpr": 0.8333,
+      "accuracy": 0.25,
+      "n_samples": 8,
+      "n_vuln": 2,
+      "f2_ci": [
+        0.3571,
+        0.3571
+      ],
+      "f1_ci": [
+        0.25,
+        0.25
+      ]
+    },
+    "cpp": {
+      "tp": 5,
+      "fp": 2,
+      "tn": 2,
+      "fn": 1,
+      "precision": 0.7143,
+      "recall": 0.8333,
+      "f1": 0.7692,
+      "f2": 0.8065,
+      "fpr": 0.5,
+      "accuracy": 0.7,
+      "n_samples": 10,
+      "n_vuln": 6,
+      "f2_ci": [
+        0.441,
+        1.0
+      ],
+      "f1_ci": [
+        0.3636,
+        1.0
+      ]
+    },
+    "javascript": {
+      "tp": 3,
+      "fp": 6,
+      "tn": 3,
+      "fn": 2,
+      "precision": 0.3333,
+      "recall": 0.6,
+      "f1": 0.4286,
+      "f2": 0.5172,
+      "fpr": 0.6667,
+      "accuracy": 0.4286,
+      "n_samples": 14,
+      "n_vuln": 5,
+      "f2_ci": [
+        0.0,
+        0.8145
+      ],
+      "f1_ci": [
+        0.0,
+        0.7368
+      ]
+    },
+    "unknown": {
+      "tp": 9,
+      "fp": 3,
+      "tn": 2,
+      "fn": 1,
+      "precision": 0.75,
+      "recall": 0.9,
+      "f1": 0.8182,
+      "f2": 0.8654,
+      "fpr": 0.6,
+      "accuracy": 0.7333,
+      "n_samples": 15,
+      "n_vuln": 10,
+      "f2_ci": [
+        0.6246,
+        0.9821
+      ],
+      "f1_ci": [
+        0.5325,
+        0.9566
+      ]
+    },
+    "java": {
+      "tp": 2,
+      "fp": 3,
+      "tn": 3,
+      "fn": 1,
+      "precision": 0.4,
+      "recall": 0.6667,
+      "f1": 0.5,
+      "f2": 0.5882,
+      "fpr": 0.5,
+      "accuracy": 0.5556,
+      "n_samples": 9,
+      "n_vuln": 3,
+      "f2_ci": [
+        0.5882,
+        0.5882
+      ],
+      "f1_ci": [
+        0.5,
+        0.5
+      ]
+    },
+    "go": {
+      "tp": 4,
+      "fp": 3,
+      "tn": 0,
+      "fn": 0,
+      "precision": 0.5714,
+      "recall": 1.0,
+      "f1": 0.7273,
+      "f2": 0.8696,
+      "fpr": 1.0,
+      "accuracy": 0.5714,
+      "n_samples": 7,
+      "n_vuln": 4,
+      "f2_ci": [
+        0.8696,
+        0.8696
+      ],
+      "f1_ci": [
+        0.7273,
+        0.7273
+      ]
+    }
+  },
+  "by_cwe": {}
+}

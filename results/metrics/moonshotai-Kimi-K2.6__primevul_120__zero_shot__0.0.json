@@ -1,0 +1,202 @@
+{
+  "model": "moonshotai/Kimi-K2.6",
+  "dataset": "primevul_120",
+  "prompt_strategy": "zero_shot",
+  "temperature": 0.0,
+  "metrics": {
+    "tp": 33,
+    "fp": 20,
+    "tn": 4,
+    "fn": 3,
+    "precision": 0.6226,
+    "recall": 0.9167,
+    "f1": 0.7416,
+    "f2": 0.8376,
+    "fpr": 0.8333,
+    "accuracy": 0.6167,
+    "n_samples": 60,
+    "n_vuln": 36,
+    "f2_ci": [
+      0.7362,
+      0.9091
+    ],
+    "f1_ci": [
+      0.6173,
+      0.8317
+    ]
+  },
+  "cost": {
+    "total_usd": 0.0,
+    "per_1k_samples": 0.0
+  },
+  "latency": {
+    "mean_s": 97.215,
+    "median_s": 124.987
+  },
+  "tokens": {
+    "total_input": 115232,
+    "total_output": 747581,
+    "avg_input": 960.3,
+    "avg_output": 6229.8
+  },
+  "parse_failures": 60,
+  "parse_failure_rate": 0.5,
+  "by_language": {
+    "c": {
+      "tp": 19,
+      "fp": 13,
+      "tn": 2,
+      "fn": 1,
+      "precision": 0.5938,
+      "recall": 0.95,
+      "f1": 0.7308,
+      "f2": 0.8482,
+      "fpr": 0.8667,
+      "accuracy": 0.6,
+      "n_samples": 35,
+      "n_vuln": 20,
+      "f2_ci": [
+        0.7406,
+        0.9246
+      ],
+      "f1_ci": [
+        0.6085,
+        0.8476
+      ]
+    },
+    "cpp": {
+      "tp": 9,
+      "fp": 6,
+      "tn": 0,
+      "fn": 1,
+      "precision": 0.6,
+      "recall": 0.9,
+      "f1": 0.72,
+      "f2": 0.8182,
+      "fpr": 1.0,
+      "accuracy": 0.5625,
+      "n_samples": 16,
+      "n_vuln": 10,
+      "f2_ci": [
+        0.5952,
+        0.9375
+      ],
+      "f1_ci": [
+        0.4762,
+        0.8581
+      ]
+    },
+    "unknown": {
+      "tp": 5,
+      "fp": 1,
+      "tn": 2,
+      "fn": 1,
+      "precision": 0.8333,
+      "recall": 0.8333,
+      "f1": 0.8333,
+      "f2": 0.8333,
+      "fpr": 0.3333,
+      "accuracy": 0.7778,
+      "n_samples": 9,
+      "n_vuln": 6,
+      "f2_ci": [
+        0.8333,
+        0.8333
+      ],
+      "f1_ci": [
+        0.8333,
+        0.8333
+      ]
+    }
+  },
+  "by_cwe": {
+    "CWE-703": {
+      "tp": 5,
+      "fp": 3,
+      "tn": 0,
+      "fn": 0,
+      "precision": 0.625,
+      "recall": 1.0,
+      "f1": 0.7692,
+      "f2": 0.8929,
+      "fpr": 1.0,
+      "accuracy": 0.625,
+      "n_samples": 8,
+      "n_vuln": 5,
+      "f2_ci": [
+        0.8929,
+        0.8929
+      ],
+      "f1_ci": [
+        0.7692,
+        0.7692
+      ]
+    },
+    "CWE-476": {
+      "tp": 5,
+      "fp": 1,
+      "tn": 0,
+      "fn": 0,
+      "precision": 0.8333,
+      "recall": 1.0,
+      "f1": 0.9091,
+      "f2": 0.9615,
+      "fpr": 1.0,
+      "accuracy": 0.8333,
+      "n_samples": 6,
+      "n_vuln": 5,
+      "f2_ci": [
+        0.9615,
+        0.9615
+      ],
+      "f1_ci": [
+        0.9091,
+        0.9091
+      ]
+    },
+    "CWE-125": {
+      "tp": 3,
+      "fp": 2,
+      "tn": 1,
+      "fn": 1,
+      "precision": 0.6,
+      "recall": 0.75,
+      "f1": 0.6667,
+      "f2": 0.7143,
+      "fpr": 0.6667,
+      "accuracy": 0.5714,
+      "n_samples": 7,
+      "n_vuln": 4,
+      "f2_ci": [
+        0.7143,
+        0.7143
+      ],
+      "f1_ci": [
+        0.6667,
+        0.6667
+      ]
+    },
+    "CWE-787": {
+      "tp": 5,
+      "fp": 4,
+      "tn": 0,
+      "fn": 0,
+      "precision": 0.5556,
+      "recall": 1.0,
+      "f1": 0.7143,
+      "f2": 0.8621,
+      "fpr": 1.0,
+      "accuracy": 0.5556,
+      "n_samples": 9,
+      "n_vuln": 5,
+      "f2_ci": [
+        0.8621,
+        0.8621
+      ],
+      "f1_ci": [
+        0.7143,
+        0.7143
+      ]
+    }
+  }
+}
